@@ -3,11 +3,10 @@
 # Copyright (c) 2013 by Christian Heimes <christian@python.org>
 # Licensed to PSF under a Contributor Agreement.
 # See https://www.python.org/psf/license for licensing details.
-"""Defuse XML bomb denial of service vulnerabilities
-"""
-from __future__ import print_function, absolute_import
+"""Defuse XML bomb denial of service vulnerabilities"""
 
 import warnings
+from typing import Any
 
 from .common import (
     DefusedXmlException,
@@ -19,23 +18,17 @@ from .common import (
 )
 
 
-def defuse_stdlib():
+def defuse_stdlib() -> dict[Any, Any]:
     """Monkey patch and defuse all stdlib packages
 
     :warning: The monkey patch is an EXPERIMENTAL feature.
     """
-    defused = {}
+    defused: dict[Any, Any] = {}
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=DeprecationWarning, module="defusedxml")
         from . import cElementTree
-    from . import ElementTree
-    from . import minidom
-    from . import pulldom
-    from . import sax
-    from . import expatbuilder
-    from . import expatreader
-    from . import xmlrpc
+    from . import ElementTree, expatbuilder, expatreader, minidom, pulldom, sax, xmlrpc
 
     xmlrpc.monkey_patch()
     defused[xmlrpc] = None
@@ -60,8 +53,8 @@ def defuse_stdlib():
 __version__ = "0.8.0rc2"
 
 __all__ = [
-    "DefusedXmlException",
     "DTDForbidden",
+    "DefusedXmlException",
     "EntitiesForbidden",
     "ExternalReferenceForbidden",
     "NotSupportedError",

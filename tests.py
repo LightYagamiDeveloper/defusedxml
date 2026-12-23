@@ -1,34 +1,32 @@
-from __future__ import print_function
-
 import io
 import os
 import sys
 import unittest
 import warnings
-from unittest import mock
-
-from xml.etree import ElementTree as orig_elementtree
-from xml.etree.ElementTree import Element as ElementBeforeImport
-from xml.sax.saxutils import XMLGenerator
-from xml.sax import SAXParseException
 from pyexpat import ExpatError
+from unittest import mock
+from xml.etree import ElementTree as orig_elementtree
+from xml.etree.ElementTree import Element as ElementAfterImport
+from xml.etree.ElementTree import Element as ElementBeforeImport
+from xml.sax import SAXParseException
+from xml.sax.saxutils import XMLGenerator
 
-from defusedxml import ElementTree, minidom, pulldom, sax, xmlrpc, expatreader
-from defusedxml import defuse_stdlib
 from defusedxml import (
     DTDForbidden,
+    ElementTree,
     EntitiesForbidden,
     ExternalReferenceForbidden,
     NotSupportedError,
+    defuse_stdlib,
+    expatreader,
+    minidom,
+    pulldom,
+    sax,
+    xmlrpc,
 )
 
-from xml.etree.ElementTree import Element as ElementAfterImport
-
-if sys.version_info < (3, 7):
-    warnings.filterwarnings("once", category=DeprecationWarning)
-
-
 with warnings.catch_warnings(record=True) as cetree_warnings:
+    warnings.simplefilter("always")
     from defusedxml import cElementTree
 
 
@@ -40,6 +38,7 @@ except ImportError:
 
 try:
     with warnings.catch_warnings(record=True) as lxml_warnings:
+        warnings.simplefilter("always")
         from defusedxml import lxml
     from lxml import etree as lxml_etree
 
@@ -80,12 +79,13 @@ class DefusedTestCase(unittest.TestCase):
 
     def get_content(self, xmlfile):
         mode = "rb" if self.content_binary else "r"
-        with io.open(xmlfile, mode) as f:
+        with open(xmlfile, mode) as f:
             data = f.read()
         return data
 
 
 class BaseTests(DefusedTestCase):
+    __test__ = False
     module = None
     dtd_external_ref = False
 
@@ -182,6 +182,7 @@ class BaseTests(DefusedTestCase):
 
 
 class TestDefusedElementTree(BaseTests):
+    __test__ = True
     module = ElementTree
 
     # etree doesn't do external ref lookup
@@ -206,6 +207,7 @@ class TestDefusedElementTree(BaseTests):
 
     def test_html_arg(self):
         with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
             self.module.XMLParse(html=0)
         self.assertEqual(len(w), 1)
         self.assertIs(w[0].category, DeprecationWarning)
@@ -258,6 +260,7 @@ class TestDefusedcElementTree(TestDefusedElementTree):
 
 
 class TestDefusedMinidom(BaseTests):
+    __test__ = True
     module = minidom
 
     cyclic_error = ExpatError
@@ -289,6 +292,7 @@ class TestDefusedMinidomWithParser(TestDefusedMinidom):
 
 
 class TestDefusedPulldom(BaseTests):
+    __test__ = True
     module = pulldom
 
     cyclic_error = SAXParseException
@@ -305,6 +309,7 @@ class TestDefusedPulldom(BaseTests):
 
 
 class TestDefusedSax(BaseTests):
+    __test__ = True
     module = sax
 
     cyclic_error = SAXParseException
@@ -370,6 +375,7 @@ class TestDefusedSax(BaseTests):
 
 @unittest.skipUnless(lxml is not None, "test requires lxml")
 class TestDefusedLxml(BaseTests):
+    __test__ = True
     module = lxml
 
     cyclic_error = getattr(lxml_etree, "XMLSyntaxError", None)
@@ -490,7 +496,7 @@ class TestDefusedLxml(BaseTests):
             schema.validate(doc)
 
 
-class XmlRpcTarget(object):
+class XmlRpcTarget:
     def __init__(self):
         self._data = []
 
@@ -560,11 +566,14 @@ class TestDefusedGzip(DefusedTestCase):
     def decode_response(self, response, limit=None, readlength=1024):
         dec = xmlrpc.DefusedGzipDecodedResponse(response, limit)
         acc = []
-        while True:
-            data = dec.read(readlength)
-            if not data:
-                break
-            acc.append(data)
+        try:
+            while True:
+                data = dec.read(readlength)
+                if not data:
+                    break
+                acc.append(data)
+        finally:
+            dec.close()
         return b"".join(acc)
 
     def test_defused_gzip_decode(self):
@@ -600,7 +609,7 @@ class TestDefusedGzip(DefusedTestCase):
             self.decode_response(response, 4095, 8192)
 
 
-def test_main():
+def main_suite():
     suite = unittest.TestSuite()
     cls = [
         TestDefusedElementTree,
@@ -619,7 +628,7 @@ def test_main():
 
 
 if __name__ == "__main__":
-    suite = test_main()
+    suite = main_suite()
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     # TODO: test that it actually works
     defuse_stdlib()

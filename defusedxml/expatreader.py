@@ -3,11 +3,11 @@
 # Copyright (c) 2013 by Christian Heimes <christian@python.org>
 # Licensed to PSF under a Contributor Agreement.
 # See https://www.python.org/psf/license for licensing details.
-"""Defused xml.sax.expatreader
-"""
-from __future__ import print_function, absolute_import
+"""Defused xml.sax.expatreader"""
 
+from typing import Any
 from xml.sax.expatreader import ExpatParser as _ExpatParser
+from xml.sax.xmlreader import XMLReader
 
 from .common import DTDForbidden, EntitiesForbidden, ExternalReferenceForbidden
 
@@ -57,5 +57,5 @@ class DefusedExpatParser(_ExpatParser):
             parser.ExternalEntityRefHandler = self.defused_external_entity_ref_handler
 
 
-def create_parser(*args, **kwargs):
+def create_parser(*args: Any, **kwargs: Any) -> XMLReader:
     return DefusedExpatParser(*args, **kwargs)
