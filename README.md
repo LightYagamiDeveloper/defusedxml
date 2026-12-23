@@ -1,3 +1,5 @@
+> **Standalone maintenance copy** of [tiran/defusedxml](https://github.com/tiran/defusedxml), originally created by Christian Heimes. This copy keeps the complete upstream history and the original PSF license (see `LICENSE`); it is not affiliated with the original author. Upstream had no release since 0.7.1 (March 2021) and no commit since October 2023, while bug reports remained open. Fixes are documented in the commit log.
+
 # defusedxml -- defusing XML bombs and other exploits
 [![Latest Version](https://img.shields.io/pypi/v/defusedxml.svg)](https://pypi.org/project/defusedxml/)
 [![Supported Python versions](https://img.shields.io/pypi/pyversions/defusedxml.svg)](https://pypi.org/project/defusedxml/)

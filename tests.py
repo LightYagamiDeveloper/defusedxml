@@ -324,6 +324,27 @@ class TestDefusedSax(BaseTests):
             self.module.parseString(xmlstring, handler, **kwargs)
             return result.getvalue()
 
+    def test_parse_string_accepts_str(self):
+        # https://github.com/tiran/defusedxml/issues/114
+        content = self.get_content(self.xml_simple)
+        with io.StringIO() as result:
+            handler = XMLGenerator(result)
+            self.module.parseString(content, handler)
+            expected = result.getvalue()
+        with io.StringIO() as result:
+            handler = XMLGenerator(result)
+            self.module.parseString(content.decode("utf-8"), handler)
+            self.assertEqual(result.getvalue(), expected)
+
+        with io.StringIO() as result:
+            handler = XMLGenerator(result)
+            self.assertRaises(
+                EntitiesForbidden,
+                self.module.parseString,
+                "<!DOCTYPE r [<!ENTITY a 'x'>]><r>&a;</r>",
+                handler,
+            )
+
     def test_exceptions(self):
         with self.assertRaises(EntitiesForbidden) as ctx:
             self.parse(self.xml_bomb)
