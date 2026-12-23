@@ -3,13 +3,15 @@
 # Copyright (c) 2013 by Christian Heimes <christian@python.org>
 # Licensed to PSF under a Contributor Agreement.
 # See https://www.python.org/psf/license for licensing details.
-"""Defused xml.etree.cElementTree
-"""
+"""Defused xml.etree.cElementTree"""
+
 import warnings
 
 # This module is an alias for ElementTree just like xml.etree.cElementTree
 from .ElementTree import (
     XML,
+    DefusedXMLParser,
+    ParseError,
     XMLParse,
     XMLParser,
     XMLTreeBuilder,
@@ -18,8 +20,6 @@ from .ElementTree import (
     iterparse,
     parse,
     tostring,
-    DefusedXMLParser,
-    ParseError,
 )
 
 __origin__ = "xml.etree.cElementTree"
@@ -31,7 +31,7 @@ warnings.warn(
     stacklevel=2,
 )
 
-__all__ = [
+__all__ = [  # noqa: RUF022 -- grouped for readability, backwards-compatible name last
     "ParseError",
     "XML",
     "XMLParse",

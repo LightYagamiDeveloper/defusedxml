@@ -7,18 +7,20 @@
 
 Also defuses gzip bomb
 """
-from __future__ import print_function, absolute_import
+
+from __future__ import annotations
 
 import io
+from typing import IO, Any, NoReturn
 
 from .common import DTDForbidden, EntitiesForbidden, ExternalReferenceForbidden
 
 __origin__ = "xmlrpc.client"
-from xmlrpc.client import ExpatParser
 from xmlrpc import client as xmlrpc_client
 from xmlrpc import server as xmlrpc_server
-from xmlrpc.client import gzip_decode as _orig_gzip_decode
+from xmlrpc.client import ExpatParser
 from xmlrpc.client import GzipDecodedResponse as _OrigGzipDecodedResponse
+from xmlrpc.client import gzip_decode as _orig_gzip_decode
 
 try:
     import gzip
@@ -33,7 +35,7 @@ except ImportError:  # pragma: no cover
 MAX_DATA = 30 * 1024 * 1024  # 30 MB
 
 
-def defused_gzip_decode(data, limit=None):
+def defused_gzip_decode(data: bytes, limit: int | None = None) -> bytes:
     """gzip encoded data -> unencoded data
 
     Decode data using the gzip content encoding as described in RFC 1952
@@ -45,12 +47,9 @@ def defused_gzip_decode(data, limit=None):
     f = io.BytesIO(data)
     gzf = gzip.GzipFile(mode="rb", fileobj=f)
     try:
-        if limit < 0:  # no limit
-            decoded = gzf.read()
-        else:
-            decoded = gzf.read(limit + 1)
-    except IOError:  # pragma: no cover
-        raise ValueError("invalid data")
+        decoded = gzf.read() if limit < 0 else gzf.read(limit + 1)
+    except OSError as err:  # pragma: no cover
+        raise ValueError("invalid data") from err
     f.close()
     gzf.close()
     if limit >= 0 and len(decoded) > limit:
@@ -63,7 +62,7 @@ class DefusedGzipDecodedResponse(gzip.GzipFile if gzip else object):
     method, as described in RFC 1952.
     """
 
-    def __init__(self, response, limit=None):
+    def __init__(self, response: IO[bytes], limit: int | None = None) -> None:
         # response doesn't support tell() and read(), required by
         # GzipFile
         if not gzip:  # pragma: no cover
@@ -75,13 +74,14 @@ class DefusedGzipDecodedResponse(gzip.GzipFile if gzip else object):
         else:
             data = response.read(limit + 1)
             self.readlength = 0
-        if limit >= 0 and len(data) > limit:
-            raise ValueError("max payload length exceeded")
         self.stringio = io.BytesIO(data)
         super().__init__(mode="rb", fileobj=self.stringio)
+        if limit >= 0 and len(data) > limit:
+            raise ValueError("max payload length exceeded")
 
-    def read(self, n):
+    def read(self, n: int) -> bytes:
         if self.limit >= 0:
+            assert self.readlength is not None
             left = self.limit - self.readlength
             n = min(n, left + 1)
             data = gzip.GzipFile.read(self, n)
@@ -89,16 +89,21 @@ class DefusedGzipDecodedResponse(gzip.GzipFile if gzip else object):
             if self.readlength > self.limit:
                 raise ValueError("max payload length exceeded")
             return data
-        else:
-            return super().read(n)
+        return super().read(n)
 
-    def close(self):
+    def close(self) -> None:
         super().close()
         self.stringio.close()
 
 
 class DefusedExpatParser(ExpatParser):
-    def __init__(self, target, forbid_dtd=False, forbid_entities=True, forbid_external=True):
+    def __init__(
+        self,
+        target: Any,
+        forbid_dtd: bool = False,
+        forbid_entities: bool = True,
+        forbid_external: bool = True,
+    ) -> None:
         super().__init__(target)
         self.forbid_dtd = forbid_dtd
         self.forbid_entities = forbid_entities
@@ -112,23 +117,41 @@ class DefusedExpatParser(ExpatParser):
         if self.forbid_external:
             parser.ExternalEntityRefHandler = self.defused_external_entity_ref_handler
 
-    def defused_start_doctype_decl(self, name, sysid, pubid, has_internal_subset):
+    def defused_start_doctype_decl(
+        self, name: str, sysid: str | None, pubid: str | None, has_internal_subset: bool
+    ) -> NoReturn:
         raise DTDForbidden(name, sysid, pubid)
 
     def defused_entity_decl(
-        self, name, is_parameter_entity, value, base, sysid, pubid, notation_name
-    ):
+        self,
+        name: str,
+        is_parameter_entity: bool,
+        value: Any,
+        base: str | None,
+        sysid: str | None,
+        pubid: str | None,
+        notation_name: str | None,
+    ) -> NoReturn:
         raise EntitiesForbidden(name, value, base, sysid, pubid, notation_name)
 
-    def defused_unparsed_entity_decl(self, name, base, sysid, pubid, notation_name):
+    def defused_unparsed_entity_decl(
+        self,
+        name: str,
+        base: str | None,
+        sysid: str | None,
+        pubid: str | None,
+        notation_name: str | None,
+    ) -> NoReturn:
         # expat 1.2
         raise EntitiesForbidden(name, None, base, sysid, pubid, notation_name)  # pragma: no cover
 
-    def defused_external_entity_ref_handler(self, context, base, sysid, pubid):
+    def defused_external_entity_ref_handler(
+        self, context: Any, base: str | None, sysid: str | None, pubid: str | None
+    ) -> NoReturn:
         raise ExternalReferenceForbidden(context, base, sysid, pubid)
 
 
-def monkey_patch():
+def monkey_patch() -> None:
     xmlrpc_client.FastParser = DefusedExpatParser
     xmlrpc_client.GzipDecodedResponse = DefusedGzipDecodedResponse
     xmlrpc_client.gzip_decode = defused_gzip_decode
@@ -136,7 +159,7 @@ def monkey_patch():
         xmlrpc_server.gzip_decode = defused_gzip_decode
 
 
-def unmonkey_patch():
+def unmonkey_patch() -> None:
     xmlrpc_client.FastParser = None
     xmlrpc_client.GzipDecodedResponse = _OrigGzipDecodedResponse
     xmlrpc_client.gzip_decode = _orig_gzip_decode

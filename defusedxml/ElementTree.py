@@ -3,26 +3,25 @@
 # Copyright (c) 2013-2020 by Christian Heimes <christian@python.org>
 # Licensed to PSF under a Contributor Agreement.
 # See https://www.python.org/psf/license for licensing details.
-"""Defused xml.etree.ElementTree facade
-"""
-from __future__ import print_function, absolute_import
+"""Defused xml.etree.ElementTree facade"""
 
-import sys
-import warnings
-from xml.etree.ElementTree import ParseError
-from xml.etree.ElementTree import TreeBuilder as _TreeBuilder
-from xml.etree.ElementTree import parse as _parse
-from xml.etree.ElementTree import tostring
+from __future__ import annotations
 
 import importlib
-
+import sys
+import warnings
+from collections.abc import Iterable
+from typing import Any, NoReturn, cast
+from xml.etree.ElementTree import Element, ElementTree, ParseError, tostring
+from xml.etree.ElementTree import TreeBuilder as _TreeBuilder
+from xml.etree.ElementTree import parse as _parse
 
 from .common import DTDForbidden, EntitiesForbidden, ExternalReferenceForbidden
 
 __origin__ = "xml.etree.ElementTree"
 
 
-def _get_py3_cls():
+def _get_py3_cls() -> tuple[Any, Any]:
     """Python 3.3 hides the pure Python code but defusedxml requires it.
 
     The code is based on test.support.import_fresh_module().
@@ -33,12 +32,12 @@ def _get_py3_cls():
     pymod = sys.modules.pop(pymodname, None)
     cmod = sys.modules.pop(cmodname, None)
 
-    sys.modules[cmodname] = None
+    sys.modules[cmodname] = None  # type: ignore[assignment]
     try:
         pure_pymod = importlib.import_module(pymodname)
     finally:
         # restore module
-        sys.modules[pymodname] = pymod
+        sys.modules[pymodname] = pymod  # type: ignore[assignment]
         if cmod is not None:
             sys.modules[cmodname] = cmod
         else:
@@ -46,14 +45,14 @@ def _get_py3_cls():
         # restore attribute on original package
         etree_pkg = sys.modules["xml.etree"]
         if pymod is not None:
-            etree_pkg.ElementTree = pymod
+            etree_pkg.ElementTree = pymod  # type: ignore[attr-defined]
         elif hasattr(etree_pkg, "ElementTree"):
             del etree_pkg.ElementTree
 
     _XMLParser = pure_pymod.XMLParser
     _iterparse = pure_pymod.iterparse
     # patch pure module to use ParseError from C extension
-    pure_pymod.ParseError = ParseError
+    pure_pymod.ParseError = ParseError  # type: ignore[attr-defined]
 
     return _XMLParser, _iterparse
 
@@ -63,16 +62,16 @@ _XMLParser, _iterparse = _get_py3_cls()
 _sentinel = object()
 
 
-class DefusedXMLParser(_XMLParser):
+class DefusedXMLParser(_XMLParser):  # type: ignore[misc, valid-type]
     def __init__(
         self,
-        html=_sentinel,
-        target=None,
-        encoding=None,
-        forbid_dtd=False,
-        forbid_entities=True,
-        forbid_external=True,
-    ):
+        html: Any = _sentinel,
+        target: Any = None,
+        encoding: str | None = None,
+        forbid_dtd: bool = False,
+        forbid_entities: bool = True,
+        forbid_external: bool = True,
+    ) -> None:
         super().__init__(target=target, encoding=encoding)
         if html is not _sentinel:
             # the 'html' argument has been deprecated and ignored in all
@@ -84,6 +83,7 @@ class DefusedXMLParser(_XMLParser):
                     "'html' keyword argument is no longer supported. Pass "
                     "in arguments as keyword arguments.",
                     category=DeprecationWarning,
+                    stacklevel=2,
                 )
 
         self.forbid_dtd = forbid_dtd
@@ -98,19 +98,37 @@ class DefusedXMLParser(_XMLParser):
         if self.forbid_external:
             parser.ExternalEntityRefHandler = self.defused_external_entity_ref_handler
 
-    def defused_start_doctype_decl(self, name, sysid, pubid, has_internal_subset):
+    def defused_start_doctype_decl(
+        self, name: str, sysid: str | None, pubid: str | None, has_internal_subset: bool
+    ) -> NoReturn:
         raise DTDForbidden(name, sysid, pubid)
 
     def defused_entity_decl(
-        self, name, is_parameter_entity, value, base, sysid, pubid, notation_name
-    ):
+        self,
+        name: str,
+        is_parameter_entity: bool,
+        value: Any,
+        base: str | None,
+        sysid: str | None,
+        pubid: str | None,
+        notation_name: str | None,
+    ) -> NoReturn:
         raise EntitiesForbidden(name, value, base, sysid, pubid, notation_name)
 
-    def defused_unparsed_entity_decl(self, name, base, sysid, pubid, notation_name):
+    def defused_unparsed_entity_decl(
+        self,
+        name: str,
+        base: str | None,
+        sysid: str | None,
+        pubid: str | None,
+        notation_name: str | None,
+    ) -> NoReturn:
         # expat 1.2
         raise EntitiesForbidden(name, None, base, sysid, pubid, notation_name)  # pragma: no cover
 
-    def defused_external_entity_ref_handler(self, context, base, sysid, pubid):
+    def defused_external_entity_ref_handler(
+        self, context: Any, base: str | None, sysid: str | None, pubid: str | None
+    ) -> NoReturn:
         raise ExternalReferenceForbidden(context, base, sysid, pubid)
 
 
@@ -119,7 +137,13 @@ class DefusedXMLParser(_XMLParser):
 XMLTreeBuilder = XMLParse = XMLParser = DefusedXMLParser
 
 
-def parse(source, parser=None, forbid_dtd=False, forbid_entities=True, forbid_external=True):
+def parse(
+    source: Any,
+    parser: Any = None,
+    forbid_dtd: bool = False,
+    forbid_entities: bool = True,
+    forbid_external: bool = True,
+) -> ElementTree:
     if parser is None:
         parser = DefusedXMLParser(
             target=_TreeBuilder(),
@@ -127,17 +151,17 @@ def parse(source, parser=None, forbid_dtd=False, forbid_entities=True, forbid_ex
             forbid_entities=forbid_entities,
             forbid_external=forbid_external,
         )
-    return _parse(source, parser)
+    return cast(ElementTree, _parse(source, parser))
 
 
 def iterparse(
-    source,
-    events=None,
-    parser=None,
-    forbid_dtd=False,
-    forbid_entities=True,
-    forbid_external=True,
-):
+    source: Any,
+    events: Iterable[str] | None = None,
+    parser: Any = None,
+    forbid_dtd: bool = False,
+    forbid_entities: bool = True,
+    forbid_external: bool = True,
+) -> Any:
     if parser is None:
         parser = DefusedXMLParser(
             target=_TreeBuilder(),
@@ -148,7 +172,12 @@ def iterparse(
     return _iterparse(source, events, parser)
 
 
-def fromstring(text, forbid_dtd=False, forbid_entities=True, forbid_external=True):
+def fromstring(
+    text: str | bytes,
+    forbid_dtd: bool = False,
+    forbid_entities: bool = True,
+    forbid_external: bool = True,
+) -> Element:
     parser = DefusedXMLParser(
         target=_TreeBuilder(),
         forbid_dtd=forbid_dtd,
@@ -156,13 +185,18 @@ def fromstring(text, forbid_dtd=False, forbid_entities=True, forbid_external=Tru
         forbid_external=forbid_external,
     )
     parser.feed(text)
-    return parser.close()
+    return cast(Element, parser.close())
 
 
 XML = fromstring
 
 
-def fromstringlist(sequence, forbid_dtd=False, forbid_entities=True, forbid_external=True):
+def fromstringlist(
+    sequence: Iterable[str],
+    forbid_dtd: bool = False,
+    forbid_entities: bool = True,
+    forbid_external: bool = True,
+) -> Element:
     parser = DefusedXMLParser(
         target=_TreeBuilder(),
         forbid_dtd=forbid_dtd,
@@ -171,12 +205,12 @@ def fromstringlist(sequence, forbid_dtd=False, forbid_entities=True, forbid_exte
     )
     for text in sequence:
         parser.feed(text)
-    return parser.close()
+    return cast(Element, parser.close())
 
 
 __all__ = [
-    "ParseError",
     "XML",
+    "ParseError",
     "XMLParse",
     "XMLParser",
     "XMLTreeBuilder",

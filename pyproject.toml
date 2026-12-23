@@ -1,3 +1,98 @@
-[tool.black]
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "defusedxml"
+dynamic = ["version"]
+description = "XML bomb protection for Python stdlib modules"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "PSF-2.0"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Christian Heimes", email = "christian@python.org" },
+]
+maintainers = [
+  { name = "Christian Heimes", email = "christian@python.org" },
+]
+keywords = ["xml", "bomb", "DoS"]
+classifiers = [
+  "Development Status :: 6 - Mature",
+  "Intended Audience :: Developers",
+  "Natural Language :: English",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Text Processing :: Markup :: XML",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/tiran/defusedxml"
+Download = "https://pypi.org/project/defusedxml/"
+Changelog = "https://github.com/tiran/defusedxml/blob/main/CHANGES.txt"
+Security = "https://github.com/tiran/defusedxml/blob/main/SECURITY.md"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.17",
+  "mypy>=2.5",
+]
+
+[tool.setuptools]
+packages = ["defusedxml"]
+
+[tool.setuptools.package-data]
+defusedxml = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = { attr = "defusedxml.__version__" }
+
+[tool.ruff]
 line-length = 98
-target-version = ['py36', 'py37', 'py38']
+target-version = "py39"
+src = ["defusedxml", "tests.py"]
+extend-exclude = ["other"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "C4", "UP", "SIM", "RUF"]
+ignore = ["UP031"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests.py" = ["B011", "SIM112"]
+"defusedxml/sax.py" = ["B006", "B008"]
+
+[tool.pytest.ini_options]
+python_files = ["tests.py"]
+filterwarnings = [
+  "error",
+  # third-party pytest plugin warning, unrelated to this project
+  "ignore:The configuration option .asyncio_default_fixture_loop_scope. is unset.*:pytest.PytestDeprecationWarning",
+  # unclosed-file warnings come from stdlib parsers (pulldom/iterparse) on legacy tests
+  "ignore::ResourceWarning",
+]
+
+[tool.mypy]
+# mypy >= 2.5 no longer supports checking against 3.9; 3.10 is the oldest target it accepts.
+python_version = "3.10"
+strict = true
+show_error_codes = true
+
+# Legacy modules that wrap private stdlib internals; typed progressively.
+[[tool.mypy.overrides]]
+module = [
+  "defusedxml.expatbuilder",
+  "defusedxml.expatreader",
+  "defusedxml.lxml",
+]
+ignore_errors = true
+
+# Monkey-patching module: assignments to stdlib attributes are intentional.
+[[tool.mypy.overrides]]
+module = ["defusedxml.xmlrpc"]
+disable_error_code = ["attr-defined", "assignment", "misc", "no-any-return"]

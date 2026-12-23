@@ -7,10 +7,10 @@
 
 The code has NO protection against decompression bombs.
 """
-from __future__ import print_function, absolute_import
 
 import threading
 import warnings
+from typing import ClassVar
 
 from lxml import etree as _etree
 
@@ -45,38 +45,38 @@ class RestrictedElement(_etree.ElementBase):
             yield child
 
     def __iter__(self):
-        iterator = super(RestrictedElement, self).__iter__()
+        iterator = super().__iter__()
         return self._filter(iterator)
 
     def iterchildren(self, tag=None, reversed=False):
-        iterator = super(RestrictedElement, self).iterchildren(tag=tag, reversed=reversed)
+        iterator = super().iterchildren(tag=tag, reversed=reversed)
         return self._filter(iterator)
 
     def iter(self, tag=None, *tags):
-        iterator = super(RestrictedElement, self).iter(tag=tag, *tags)
+        iterator = super().iter(tag, *tags)
         return self._filter(iterator)
 
     def iterdescendants(self, tag=None, *tags):
-        iterator = super(RestrictedElement, self).iterdescendants(tag=tag, *tags)
+        iterator = super().iterdescendants(tag, *tags)
         return self._filter(iterator)
 
     def itersiblings(self, tag=None, preceding=False):
-        iterator = super(RestrictedElement, self).itersiblings(tag=tag, preceding=preceding)
+        iterator = super().itersiblings(tag=tag, preceding=preceding)
         return self._filter(iterator)
 
     def getchildren(self):
-        iterator = super(RestrictedElement, self).__iter__()
+        iterator = super().__iter__()
         return list(self._filter(iterator))
 
     def getiterator(self, tag=None):
-        iterator = super(RestrictedElement, self).getiterator(tag)
+        iterator = super().getiterator(tag)
         return self._filter(iterator)
 
 
 class GlobalParserTLS(threading.local):
     """Thread local context for custom parser instances"""
 
-    parser_config = {
+    parser_config: ClassVar[dict] = {
         "resolve_entities": False,
         # 'remove_comments': True,
         # 'remove_pis': True,
@@ -119,7 +119,7 @@ def check_docinfo(elementtree, forbid_dtd=False, forbid_entities=True):
             raise DTDForbidden(docinfo.doctype, docinfo.system_url, docinfo.public_id)
         if forbid_entities and not LXML3:
             # lxml < 3 has no iterentities()
-            raise NotSupportedError("Unable to check for entity declarations " "in lxml 2.x")
+            raise NotSupportedError("Unable to check for entity declarations in lxml 2.x")
 
     if forbid_entities:
         for dtd in docinfo.internalDTD, docinfo.externalDTD:

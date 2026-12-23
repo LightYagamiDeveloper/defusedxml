@@ -3,12 +3,14 @@
 # Copyright (c) 2013 by Christian Heimes <christian@python.org>
 # Licensed to PSF under a Contributor Agreement.
 # See https://www.python.org/psf/license for licensing details.
-"""Defused xml.dom.expatbuilder
-"""
-from __future__ import print_function, absolute_import
+"""Defused xml.dom.expatbuilder"""
 
+from __future__ import annotations
+
+from typing import IO
 from xml.dom.expatbuilder import ExpatBuilder as _ExpatBuilder
 from xml.dom.expatbuilder import Namespaces as _Namespaces
+from xml.dom.minidom import Document
 
 from .common import DTDForbidden, EntitiesForbidden, ExternalReferenceForbidden
 
@@ -67,40 +69,41 @@ class DefusedExpatBuilderNS(_Namespaces, DefusedExpatBuilder):
         self._initNamespaces()
 
 
-def parse(file, namespaces=True, forbid_dtd=False, forbid_entities=True, forbid_external=True):
+def parse(
+    file: str | IO[bytes],
+    namespaces: bool = True,
+    forbid_dtd: bool = False,
+    forbid_entities: bool = True,
+    forbid_external: bool = True,
+) -> Document:
     """Parse a document, returning the resulting Document node.
 
     'file' may be either a file name or an open file object.
     """
-    if namespaces:
-        build_builder = DefusedExpatBuilderNS
-    else:
-        build_builder = DefusedExpatBuilder
+    build_builder = DefusedExpatBuilderNS if namespaces else DefusedExpatBuilder
     builder = build_builder(
         forbid_dtd=forbid_dtd, forbid_entities=forbid_entities, forbid_external=forbid_external
     )
 
     if isinstance(file, str):
-        fp = open(file, "rb")
-        try:
+        with open(file, "rb") as fp:
             result = builder.parseFile(fp)
-        finally:
-            fp.close()
     else:
         result = builder.parseFile(file)
     return result
 
 
 def parseString(
-    string, namespaces=True, forbid_dtd=False, forbid_entities=True, forbid_external=True
-):
+    string: str | bytes,
+    namespaces: bool = True,
+    forbid_dtd: bool = False,
+    forbid_entities: bool = True,
+    forbid_external: bool = True,
+) -> Document:
     """Parse a document from a string, returning the resulting
     Document node.
     """
-    if namespaces:
-        build_builder = DefusedExpatBuilderNS
-    else:
-        build_builder = DefusedExpatBuilder
+    build_builder = DefusedExpatBuilderNS if namespaces else DefusedExpatBuilder
     builder = build_builder(
         forbid_dtd=forbid_dtd, forbid_entities=forbid_entities, forbid_external=forbid_external
     )
