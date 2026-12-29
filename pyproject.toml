@@ -7,7 +7,7 @@ name = "defusedxml"
 dynamic = ["version"]
 description = "XML bomb protection for Python stdlib modules"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 license = "PSF-2.0"
 license-files = ["LICENSE"]
 authors = [
@@ -39,7 +39,7 @@ Security = "https://github.com/tiran/defusedxml/blob/main/SECURITY.md"
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8",
+  "pytest>=9",
   "ruff>=0.17",
   "mypy>=2.5",
 ]
@@ -55,7 +55,7 @@ version = { attr = "defusedxml.__version__" }
 
 [tool.ruff]
 line-length = 98
-target-version = "py39"
+target-version = "py312"
 src = ["defusedxml", "tests.py"]
 extend-exclude = ["other"]
 
